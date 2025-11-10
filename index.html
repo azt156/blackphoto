@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>黑白線稿圖</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 移除不穩定的 tailwind.config script -->
+    <!-- 
+    <script>
+        tailwind.config = { ... }
+    </script>
+    -->
+
+    <!-- 載入 Google Font (M PLUS Rounded 1c 和 Noto Sans TC) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- 載入 M PLUS Rounded 1c (主要圓體) 和 Noto Sans TC (備用圓體) -->
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    
+    <style>
+        /* 強制 CSS 覆蓋：
+           將 "M PLUS Rounded 1c" (主要圓體) 和 "Noto Sans TC" (備用圓體)
+           套用到 body 和所有相關元素。
+        */
+        body, h1, h2, h3, h4, h5, h6, p, button, input, textarea, select, html {
+            /* * 我們將 "M PLUS Rounded 1c" (從 Google Fonts 載入) 設為第一優先，
+             * 它是一款非常圓潤的字體。
+             * * 接著，我們保留 "Noto Sans TC" 作為第二順位的備用字型，
+             * 它也是圓體風格，並且能確保 "M PLUS Rounded 1c" 
+             * 可能遺漏的罕見中文字元也能正確顯示。
+             */
+            font-family: "M PLUS Rounded 1c", "Noto Sans TC", system-ui, -apple-system, 
+                         BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", 
+                         Arial, "Noto Sans", sans-serif !important;
+        }
+
+        /* 簡單的 loading 旋轉動畫 */
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .loader {
+            animation: spin 1s linear infinite;
+            border-width: 4px; /* 調整邊框寬度 */
+        }
+    </style>
+</head>
+<body class="bg-gray-50 antialiased"> <!-- 移除了 font-sans，改由 <style> 控制 -->
+
+    <div class="container mx-auto max-w-3xl p-4 sm:p-8">
+        <div class="bg-white shadow-xl rounded-2xl overflow-hidden">
+            <div class="p-6 sm:p-8">
+
+                <!-- 標題 -->
+                <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 mb-6 text-center"> <!-- 移除了 font-sans -->
+                    黑白線稿
+                </h1>
+                <p class="text-center text-gray-500 mb-8">
+                    將您的彩色或灰階圖片轉換成適合考卷列印的黑白線條稿。
+                </p>
+
+                <!-- 區塊 1: 上傳 -->
+                <div class="space-y-4 mb-6">
+                    <h2 class="text-lg font-semibold text-gray-800">1. 上傳或貼上圖片</h2> <!-- 移除了 font-sans -->
+                    <div class="flex items-center space-x-3">
+                        <button id="selectFileButton" class="bg-emerald-50 text-emerald-700 font-medium px-5 py-2 rounded-lg hover:bg-emerald-100 transition-colors duration-200">
+                            選擇檔案
+                        </button>
+                        <button id="clearButton" class="bg-emerald-50 text-emerald-700 font-medium px-5 py-2 rounded-lg hover:bg-emerald-100 transition-colors duration-200 hidden">
+                            清除
+                        </button>
+                        <input type="file" id="fileInput" accept="image/*" class="hidden">
+                    </div>
+
+                    <!-- 拖曳區 -->
+                    <div id="dropArea" class="border-dashed border-2 border-emerald-300 bg-emerald-50/50 rounded-lg p-10 text-center cursor-pointer transition-colors duration-200 hover:border-emerald-400 hover:bg-emerald-50">
+                        <svg class="mx-auto h-12 w-12 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l-3 3m3-3l3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z" />
+                        </svg>
+                        <p class="mt-2 text-sm text-gray-600">
+                            將檔案拖曳至此
+                        </p>
+                        <p class="text-xs text-gray-500">
+                            或直接貼上圖片 (Ctrl+V)
+                        </p>
+                    </div>
+
+                    <!-- 預覽區 -->
+                    <div id="previewContainer" class="hidden rounded-lg overflow-hidden border border-gray-200">
+                        <img id="previewImage" src="" alt="圖片預覽" class="w-full h-auto object-contain max-h-96">
+                    </div>
+                </div>
+
+                <!-- 區塊 2: 轉換控制 -->
+                <div class="text-center my-8">
+                    <button id="generateButton" disabled class="bg-emerald-50 text-emerald-700 font-medium py-3 px-8 rounded-xl shadow-md hover:bg-emerald-100 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none">
+                        開始轉換
+                    </button>
+                </div>
+
+                <!-- 訊息/錯誤提示 -->
+                <div id="messageBox" class="text-center min-h-[1.5em] text-sm font-medium mb-6"></div>
+
+                <!-- 區塊 3: 產出結果 -->
+                <div id="resultSection" class="hidden space-y-4">
+                    <h2 class="text-lg font-semibold text-gray-800">2. 產出結果</h2> <!-- 移除了 font-sans -->
+
+                    <!-- Loading 動畫 -->
+                    <div id="loader" class="hidden flex justify-center items-center p-12">
+                        <div class="loader border-t-emerald-500 border-gray-200 rounded-full w-12 h-12"></div>
+                    </div>
+
+                    <!-- 結果圖 -->
+                    <div id="resultContainer" class="hidden rounded-lg overflow-hidden border border-gray-200">
+                        <img id="resultImage" src="" alt="產生的線稿" class="w-full h-auto object-contain">
+                    </div>
+
+                    <!-- 操作按鈕 -->
+                    <div id="resultActions" class="hidden flex items-center justify-center space-x-4 pt-4">
+                        <a id="downloadButton" href="#" download="line_art.png" class="bg-emerald-600 text-white font-medium py-2 px-5 rounded-lg hover:bg-emerald-700 transition-colors duration-200">
+                            下載圖片
+                        </a>
+                        <button id="regenerateButton" class="bg-emerald-50 text-emerald-700 font-medium py-2 px-5 rounded-lg hover:bg-emerald-100 transition-colors duration-200">
+                            不滿意，重畫
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- 頁尾版權宣告 -->
+    <footer class="text-center text-xs text-gray-500 py-6 px-4 max-w-3xl mx-auto">
+        <p>© 2025 Chien Tzu Hui 本作品採用 <a href="http://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer" class="underline hover:text-gray-700">CC BY-NC-SA 4.0 創用CC授權</a>。</p>
+        <p class="mt-1">歡迎非商業用途轉載、引用或改編，請保留「Chien Tzu Hui」署名，並附上本作品原始連結。</p>
+    </footer>
+
+    <script type="module">
+        // --- DOM 元素 ---
+        const selectFileButton = document.getElementById('selectFileButton');
+        const clearButton = document.getElementById('clearButton');
+        const fileInput = document.getElementById('fileInput');
+        const dropArea = document.getElementById('dropArea');
+        const previewContainer = document.getElementById('previewContainer');
+        const previewImage = document.getElementById('previewImage');
+        const generateButton = document.getElementById('generateButton');
+        const messageBox = document.getElementById('messageBox');
+        const resultSection = document.getElementById('resultSection');
+        const loader = document.getElementById('loader');
+        const resultContainer = document.getElementById('resultContainer');
+        const resultImage = document.getElementById('resultImage');
+        const resultActions = document.getElementById('resultActions');
+        const downloadButton = document.getElementById('downloadButton');
+        const regenerateButton = document.getElementById('regenerateButton');
+
+        // --- Gemini API 設定 ---
+        const apiKey = ""; // 將由 Canvas 環境自動提供
+        const MODEL_NAME = "gemini-2.5-flash-image-preview";
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${apiKey}`;
+        const internalPrompt = "將圖片畫成考卷上可列印出的來的黑白線條形式，背景必須是全白色且乾淨。";
+
+        // --- 狀態變數 ---
+        let originalImageBase64 = null;
+        let originalMimeType = null;
+        let isGenerating = false;
+
+        // --- 事件監聽 ---
+        document.addEventListener('DOMContentLoaded', () => {
+            selectFileButton.addEventListener('click', () => fileInput.click());
+            clearButton.addEventListener('click', resetUI);
+            fileInput.addEventListener('change', handleFileSelect);
+
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropArea.addEventListener(eventName, preventDefaults, false);
+            });
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropArea.addEventListener(eventName, () => dropArea.classList.add('border-emerald-400', 'bg-emerald-50'), false);
+            });
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropArea.addEventListener(eventName, () => dropArea.classList.remove('border-emerald-400', 'bg-emerald-50'), false);
+            });
+            dropArea.addEventListener('drop', handleFileDrop, false);
+            
+            // 讓整個頁面都能監聽貼上事件
+            document.addEventListener('paste', handlePaste);
+
+            generateButton.addEventListener('click', generateLineArt);
+            regenerateButton.addEventListener('click', generateLineArt);
+        });
+
+        // --- 功能函式 ---
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                processFile(file);
+            }
+        }
+
+        function handleFileDrop(e) {
+            const dt = e.dataTransfer;
+            const file = dt.files[0];
+            if (file) {
+                processFile(file);
+            }
+        }
+
+        function handlePaste(e) {
+            const items = e.clipboardData.items;
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].type.indexOf('image') !== -1) {
+                    const file = items[i].getAsFile();
+                    processFile(file);
+                    break; // 只處理第一張貼上的圖片
+                }
+            }
+        }
+
+        function processFile(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                showMessage('請上傳有效的圖片檔案。', true);
+                return;
+            }
+
+            showMessage('正在讀取圖片...', false);
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const dataUrl = e.target.result;
+                previewImage.src = dataUrl;
+                previewContainer.classList.remove('hidden');
+                dropArea.classList.add('hidden'); // 隱藏拖曳區
+                clearButton.classList.remove('hidden'); // 顯示清除按鈕
+                generateButton.disabled = false;
+                
+                // 儲存 Base64 資料
+                try {
+                    originalMimeType = dataUrl.split(',')[0].split(':')[1].split(';')[0];
+                    originalImageBase64 = dataUrl.split(',')[1];
+                } catch (error) {
+                    console.error("Error parsing data URL:", error);
+                    showMessage('讀取圖片時發生錯誤。', true);
+                    resetUI();
+                    return;
+                }
+                
+                showMessage(''); // 清除訊息
+            };
+            reader.onerror = () => {
+                showMessage('無法讀取檔案。', true);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function resetUI() {
+            previewImage.src = '';
+            previewContainer.classList.add('hidden');
+            dropArea.classList.remove('hidden');
+            clearButton.classList.add('hidden');
+            generateButton.disabled = true;
+            resultSection.classList.add('hidden');
+            resultContainer.classList.add('hidden');
+            resultActions.classList.add('hidden');
+            resultImage.src = '';
+            downloadButton.href = '#';
+            originalImageBase64 = null;
+            originalMimeType = null;
+            showMessage('');
+            fileInput.value = null; // 重設 input，以便能再次上傳同名檔案
+        }
+
+        async function generateLineArt() {
+            if (!originalImageBase64 || isGenerating) {
+                return;
+            }
+
+            isGenerating = true;
+            setLoadingState(true);
+            showMessage('正在生成線稿，請稍候...', false);
+
+            const payload = {
+                contents: [{
+                    parts: [
+                        { text: internalPrompt },
+                        {
+                            inlineData: {
+                                mimeType: originalMimeType,
+                                data: originalImageBase64
+                            }
+                        }
+                    ]
+                }],
+                generationConfig: {
+                    responseModalities: ['TEXT', 'IMAGE']
+                },
+            };
+
+            try {
+                const response = await fetchWithBackoff(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                processApiResponse(result);
+
+            } catch (error) {
+                console.error('Fetch error:', error);
+                showMessage(`生成失敗：${error.message}`, true);
+            } finally {
+                isGenerating = false;
+                setLoadingState(false);
+            }
+        }
+
+        function processApiResponse(result) {
+            const base64Data = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+
+            if (base64Data) {
+                const imageUrl = `data:image/png;base64,${base64Data}`;
+                resultImage.src = imageUrl;
+                downloadButton.href = imageUrl;
+                resultContainer.classList.remove('hidden');
+                resultActions.classList.remove('hidden');
+                showMessage(''); // 清除訊息
+            } else {
+                console.error("API response error:", result);
+                let errorText = result?.candidates?.[0]?.content?.parts?.[0]?.text || "未收到有效的圖片資料。";
+                showMessage(`生成失敗：${errorText}`, true);
+                resultContainer.classList.add('hidden');
+                resultActions.classList.add('hidden');
+            }
+        }
+
+        // 設定介面讀取狀態
+        function setLoadingState(isLoading) {
+            if (isLoading) {
+                generateButton.disabled = true;
+                regenerateButton.disabled = true;
+                resultSection.classList.remove('hidden');
+                loader.classList.remove('hidden');
+                resultContainer.classList.add('hidden');
+                resultActions.classList.add('hidden');
+            } else {
+                generateButton.disabled = false;
+                regenerateButton.disabled = false;
+                loader.classList.add('hidden');
+            }
+        }
+
+        // 顯示訊息
+        function showMessage(text, isError = false) {
+            messageBox.textContent = text;
+            messageBox.className = isError 
+                ? 'text-center min-h-[1.5em] text-sm font-medium mb-6 text-red-600'
+                : 'text-center min-h-[1.5em] text-sm font-medium mb-6 text-gray-600';
+        }
+
+        // 帶有指數退避的 Fetch
+        async function fetchWithBackoff(url, options, retries = 3, delay = 1000) {
+            let lastError;
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.status === 429 || (response.status >= 500 && response.status <= 599)) {
+                        // 處理速率限制或伺服器錯誤
+                        throw new Error(`HTTP error ${response.status}`);
+                    }
+                    if (!response.ok) {
+                         // 處理其他客戶端錯誤
+                        const errorData = await response.json();
+                        console.error("API Error Data:", errorData);
+                        throw new Error(errorData?.error?.message || `HTTP error ${response.status}`);
+                    }
+                    return response; // 成功
+                } catch (error) {
+                    lastError = error;
+                    // console.log(`Attempt ${i + 1} failed, retrying in ${delay}ms...`);
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2; // 指數增長延遲
+                }
+            }
+            throw lastError; // 重試次數用盡後拋出最後的錯誤
+        }
+
+    </script>
+</body>
+</html>
